@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu CRM</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+    <style>
+        /* Estilos customizados para o Kanban */
+        body {
+            background-color: #f8f9fa;
+        }
+
+        .kanban-board {
+            display: flex;
+            gap: 1.5rem;
+            overflow-x: auto; /* Permite rolagem horizontal se as colunas não couberem */
+            padding-bottom: 1rem;
+        }
+
+        .kanban-column {
+            flex: 1 1 300px; /* As colunas tentam ter 300px mas podem encolher/esticar */
+            min-width: 300px;
+            background-color: #e9ecef;
+            border-radius: 0.5rem;
+            padding: 1rem;
+        }
+
+        .kanban-column h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+        
+        .cards-container {
+            min-height: 200px; /* Área mínima para soltar cards, mesmo se a coluna estiver vazia */
+            padding-bottom: 2rem;
+        }
+
+        .kanban-card {
+            background-color: #ffffff;
+            padding: 1rem;
+            border-radius: 0.25rem;
+            border-left: 5px solid #0d6efd;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            margin-bottom: 1rem;
+            cursor: grab;
+        }
+
+        .kanban-card:active {
+            cursor: grabbing;
+        }
+
+        /* Classe adicionada via JS quando um card está sendo arrastado */
+        .dragging {
+            opacity: 0.5;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        /* Classe para destacar a coluna onde o card pode ser solto */
+        .drag-over {
+            background-color: #d6deff;
+            border: 2px dashed #0d6efd;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="p-3 mb-3 border-bottom bg-white">
+        <div class="container-fluid d-flex justify-content-between align-items-center">
+            <h1 class="h4 m-0">Meu CRM</h1>
+            <div>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCardModal">
+                    <i class="bi bi-plus-lg"></i> Adicionar Lead
+                </button>
+                <a href="index.html" class="btn btn-outline-danger ms-2">Logout</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container-fluid">
+        <div class="kanban-board">
+            
+            <div class="kanban-column">
+                <h3><i class="bi bi-lightbulb text-primary"></i>Pendentes</h3>
+                <div class="cards-container" id="coluna-novos" data-status="Pendentes">
+                </div>
+            </div>
+
+            <div class="kanban-column">
+                <h3><i class="bi bi-chat-dots text-warning"></i> Em Execução</h3>
+                <div class="cards-container" id="coluna-negociacao" data-status="Em Execução">
+                </div>
+            </div>
+
+            <div class="kanban-column">
+                <h3><i class="bi bi-file-earmark-text text-info"></i>Validar</h3>
+                <div class="cards-container" id="coluna-proposta" data-status="Validar">
+                </div>
+            </div>
+
+            <div class="kanban-column">
+                <h3><i class="bi bi-check2-circle text-success"></i> Concluido </h3>
+                <div class="cards-container" id="coluna-ganho" data-status="Concluido">
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div class="modal fade" id="addCardModal" tabindex="-1" aria-labelledby="addCardModalLabel" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="addCardModalLabel">Adicionar Novo Lead</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <form id="addCardForm">
+              <div class="mb-3">
+                <label for="cardTitle" class="form-label">Nome do Cliente/Lead</label>
+                <input type="text" class="form-control" id="cardTitle" required>
+              </div>
+              <div class="mb-3">
+                <label for="cardDescription" class="form-label">Descrição</label>
+                <textarea class="form-control" id="cardDescription" rows="3"></textarea>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Salvar Card</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+   <script>
+document.addEventListener('DOMContentLoaded', () => {
+    // ===================================================
+    // 1. VERIFICAÇÃO DE AUTENTICAÇÃO (JÁ ESTÁ CORRETO)
+    // ===================================================
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+        alert("Acesso negado. Por favor, faça o login.");
+        window.location.href = 'index.html'; // ou sua página de login
+        return;
+    }
+
+    // Inicializa a página buscando os dados
+    fetchAndDisplayOrders(token);
+    // Exemplo para o botão de logout
+    const logoutButton = document.querySelector('a[href="index.html"]');
+    logoutButton.addEventListener('click', (e) => {
+    e.preventDefault();
+    localStorage.removeItem('authToken');
+    window.location.href = 'index.html';
+});
+    const addCardForm = document.getElementById('addCardForm');
+    const addCardModal = new bootstrap.Modal(document.getElementById('addCardModal'));
+
+    // ===================================================
+    // 2. BUSCAR DADOS DA API E EXIBIR
+    // ===================================================
+    async function fetchAndDisplayOrders(token) {
+        try {
+            const response = await fetch('http://localhost:3000/api/os', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (!response.ok) throw new Error('Falha na autenticação. Faça o login novamente.');
+
+            const orders = await response.json();
+            document.querySelectorAll('.cards-container').forEach(col => col.innerHTML = ''); // Limpa as colunas
+            orders.forEach(order => {
+                const cardElement = createCardElement(order);
+                const column = document.querySelector(`.cards-container[data-status="${order.status}"]`);
+                if (column) column.appendChild(cardElement);
+            });
+        } catch (error) {
+            alert(error.message);
+            localStorage.removeItem('authToken');
+            window.location.href = 'index.html';
+        }
+    }
+
+    // ===================================================
+    // 3. ATUALIZAR FUNÇÃO PARA CRIAR CARDS
+    // ===================================================
+    function createCardElement(order) {
+        const card = document.createElement('div');
+        card.className = 'kanban-card';
+        card.id = order._id; // USA O _id DO MONGODB!
+        card.draggable = true;
+
+        card.innerHTML = `
+            <div class="fw-bold">${order.title}</div>
+            <p class="small text-muted mb-0">${order.description}</p>
+        `;
+        
+        addDragListeners(card);
+        return card;
+    }
+
+    // ===================================================
+    // 4. ATUALIZAR FORMULÁRIO PARA SALVAR VIA API
+    // ===================================================
+    addCardForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = document.getElementById('cardTitle').value;
+        const description = document.getElementById('cardDescription').value;
+
+        if (!title || !token) return;
+
+        try {
+            const response = await fetch('http://localhost:3000/api/os/create', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ title, description, status: 'Pendentes' }) // Status inicial
+            });
+
+            if (!response.ok) throw new Error('Falha ao criar o card.');
+            
+            const newOrderResponse = await response.json();
+            const newOrder = { 
+                _id: newOrderResponse.insertedId, 
+                title, 
+                description, 
+                status: 'Pendentes' 
+            };
+
+            const newCardElement = createCardElement(newOrder);
+            document.querySelector('.cards-container[data-status="Pendentes"]').appendChild(newCardElement);
+
+            addCardForm.reset();
+            addCardModal.hide();
+        } catch (error) {
+            alert("Não foi possível salvar o card.");
+        }
+    });
+
+    // ===================================================
+    // 5. ATUALIZAR LÓGICA DE DRAG & DROP PARA SALVAR VIA API
+    // ===================================================
+    const columns = document.querySelectorAll('.cards-container');
+
+    columns.forEach(column => {
+        column.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            column.classList.add('drag-over');
+        });
+
+        column.addEventListener('dragleave', () => column.classList.remove('drag-over'));
+
+        column.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            column.classList.remove('drag-over');
+            
+            const cardId = e.dataTransfer.getData('text/plain');
+            const draggableCard = document.getElementById(cardId);
+            const newStatus = column.dataset.status;
+
+            if (draggableCard && newStatus && token) {
+                column.appendChild(draggableCard); // Resposta visual imediata
+
+                try {
+                    const response = await fetch(`http://localhost:3000/api/os/${cardId}/status`, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ status: newStatus })
+                    });
+
+                    if (!response.ok) throw new Error('Falha ao salvar a alteração.');
+                    console.log(`Card ${cardId} movido para ${newStatus}`);
+                } catch (error) {
+                    alert('Ocorreu um erro ao salvar a alteração. A página será recarregada.');
+                    location.reload();
+                }
+            }
+        });
+    });
+
+    function addDragListeners(card) {
+        card.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('text/plain', card.id);
+            setTimeout(() => card.classList.add('dragging'), 0);
+        });
+        card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    }
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Página de Login</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="d-flex justify-content-center align-items-center min-vh-100" style="background-color: #f0f2f5;">
+
+    <div class="card" style="width: 100%; max-width: 400px;">
+        <div class="card-body p-4">
+            <form id="loginForm">
+                <h2 class="text-center mb-4">Login</h2>
+                
+                <div class="mb-3">
+                    <label for="email" class="form-label">E-mail</label>
+                    <input type="email" class="form-control" id="email" placeholder="Digite seu e-mail" required>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="password" class="form-label">Senha</label>
+                    <input type="password" class="form-control" id="password" placeholder="Digite sua senha" required>
+                </div>
+
+                <div id="errorMessage" class="alert alert-danger d-none" role="alert"></div>
+                
+                <button type="submit" class="btn btn-primary w-100">Entrar</button>
+                
+                <div class="text-center mt-3 d-flex justify-content-between">
+                    <a href="#">Esqueceu a senha?</a>
+                    <a href="Cadastro.html">Criar uma conta</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        const errorMessageDiv = document.getElementById('errorMessage');
+
+        form.addEventListener('submit', async function(event) {
+            // 1. Previne o envio padrão do formulário
+            event.preventDefault();
+            
+            // Esconde mensagens de erro antigas
+            errorMessageDiv.classList.add('d-none');
+
+            // 2. Pega os valores dos campos
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                // 3. Envia os dados para a sua API de login
+                const response = await fetch('http://localhost:3000/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ email, password }),
+                });
+
+                const data = await response.json();
+
+                // 4. Verifica a resposta do servidor
+                if (response.ok) {
+                    // SUCESSO!
+                    // 5. Salva o token recebido no localStorage do navegador
+                    localStorage.setItem('authToken', data.token);
+
+                    // 6. Redireciona para a página principal (Kanban)
+                    window.location.href = 'TelaInicial.html';
+                } else {
+                    // ERRO! (Credenciais inválidas, etc.)
+                    // 7. Exibe a mensagem de erro retornada pela API
+                    errorMessageDiv.textContent = data.message || 'Ocorreu um erro.';
+                    errorMessageDiv.classList.remove('d-none');
+                }
+            } catch (error) {
+                // Erro de rede ou servidor offline
+                console.error('Erro de conexão:', error);
+                errorMessageDiv.textContent = 'Não foi possível conectar ao servidor. Tente novamente mais tarde.';
+                errorMessageDiv.classList.remove('d-none');
+            }
+        });
+    </script>
+
+</body>
+</html>
